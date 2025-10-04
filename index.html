@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CNC Pro Calculator (PWA)</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    :root{--bg:#0b1220;--card:#0f172a;--text:#e5e7eb;--muted:#93a3b5;--accent:#22c55e;--warn:#f97316;--border:#1f2937}
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.4}
+    .container{max-width:920px;margin:0 auto;padding:16px}
+    header{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    .title{font-size:clamp(20px,2.2vw,28px);font-weight:700;margin:6px 0 0}
+    .subtitle{color:var(--muted);margin:0 0 8px}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    .btn{padding:8px 12px;border-radius:10px;border:1px solid #334155;background:#0e1625;color:#e5e7eb;cursor:pointer}
+    .btn.primary{background:#16a34a;border-color:#16a34a;color:#08130c;font-weight:600}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 12px}
+    .tab{padding:10px 14px;border-radius:12px;background:#0f1a2b;border:1px solid #1e293b;color:#cbd5e1;cursor:pointer;user-select:none}
+    .tab.active{background:#16243a;border-color:#334155;color:#fff}
+    .card{background:linear-gradient(180deg,var(--card),#0b1220);border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    @media (max-width:720px){.grid{grid-template-columns:1fr}}
+    label{display:block;font-size:14px;color:#cbd5e1;margin-bottom:6px}
+    input,select{width:100%;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0e1625;color:#e5e7eb}
+    input::placeholder{color:#64748b}
+    .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+    @media (max-width:520px){.row{grid-template-columns:1fr}}
+    .muted{color:#94a3b8;font-size:13px;margin-top:4px}
+    .result{white-space:pre-wrap;word-break:break-word;background:#0c1526;border:1px dashed #334155;padding:12px;border-radius:10px;margin-top:12px;font-family:ui-monospace,Menlo,Consolas,monospace}
+    .sectionTitle{font-weight:700;margin:10px 0 6px}
+    .footer{margin-top:18px;color:#94a3b8;font-size:12px;text-align:center}
+    .badge{display:inline-block;padding:3px 8px;border-radius:999px;border:1px solid #334155;background:#0e1625;color:#cbd5e1;font-size:12px}
+    .update{display:none;margin:10px 0;padding:8px 12px;border-radius:10px;border:1px solid #334155;background:#0e1625;color:#e5e7eb}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="title" id="appTitle">CNC Pro Calculator</div>
+        <div class="subtitle" id="subtitle">Офлайн PWA • Работи без интернет • Добави на началния екран</div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="langBtn">English</button>
+        <button class="btn primary" id="installBtn" style="display:none">Добави към началния екран</button>
+      </div>
+    </header>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="angle" id="tabAngle">°/мин</div>
+      <div class="tab" data-tab="drill" id="tabDrill">Drill (HSS, без вътр. охлаждане)</div>
+      <span class="badge" id="pwaStatus">PWA: offline-ready</span>
+    </div>
+
+    <div id="updateBar" class="update">Има нова версия. Натисни за презареждане.</div>
+
+    <!-- ANGLE -->
+    <section id="angle" class="card">
+      <div class="grid">
+        <div>
+          <label id="labelV">Скорост v (мм/мин)</label>
+          <input id="v_mm_min" type="number" inputmode="decimal" placeholder="например 120">
+        </div>
+        <div>
+          <label id="labelR">Радиус R (мм)</label>
+          <input id="r_mm" type="number" inputmode="decimal" placeholder="например 60">
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="calcAngle">Изчисли</button>
+        <button class="btn" id="clearAngle">Изчисти</button>
+      </div>
+      <div class="result" id="angleOut">Въведи v>0 и R>0.</div>
+    </section>
+
+    <!-- DRILL -->
+    <section id="drill" class="card" style="display:none; margin-top:12px">
+      <div class="grid">
+        <div>
+          <label id="labelMaterial">Материал</label>
+          <select id="material">
+            <option value="1">Алуминий</option>
+            <option value="2" selected>Обикновена стомана</option>
+            <option value="3">Инструментална стомана</option>
+            <option value="4">Неръждавейка</option>
+          </select>
+        </div>
+        <div>
+          <label id="labelD">Диаметър D (мм)</label>
+          <input id="D" type="number" inputmode="decimal" value="10">
+        </div>
+        <div>
+          <label id="labelL">Дълбочина L (мм)</label>
+          <input id="L" type="number" inputmode="decimal" value="80">
+        </div>
+        <div>
+          <label id="labelMaxRPM">Max RPM</label>
+          <input id="maxRPM" type="number" inputmode="numeric" value="6000">
+        </div>
+      </div>
+      <div class="muted" id="hintDrill">k<sub>L/D</sub> намалява подаването при растящо L/D. RE намалява (по-често чистене) при по-дълбоки отвори.</div>
+      <div class="row">
+        <button class="btn primary" id="calcDrill">Изчисли</button>
+        <button class="btn" id="clearDrill">Изчисти</button>
+      </div>
+      <div class="result" id="drillOut">Въведи D>0 и L>0.</div>
+
+      <div class="sectionTitle" id="legendTitle">Пояснения</div>
+      <div class="muted" id="legend">
+        RPM — обороти в минута<br>
+        Feed — скорост на подаване (мм/мин)<br>
+        f_rev — подаване на оборот (мм/обр)<br>
+        k_L/D — корекция дълбочина/диаметър<br>
+        S0 — начален пек (мм)<br>
+        DS — намаление на пека (мм/стъпка)<br>
+        Smin — минимум пек (мм)<br>
+        RE — брой пекове преди пълно излизане
+      </div>
+    </section>
+
+    <div class="footer" id="footer">v6 • Напълно офлайн • „Add to Home Screen“ за икона и фулскрийн</div>
+  </div>
+
+  <script>
+    // i18n
+    const i18n = {
+      bg: {
+        appTitle: "CNC Pro Calculator",
+        subtitle: "Офлайн PWA • Работи без интернет • Добави на началния екран",
+        tabAngle: "°/мин",
+        tabDrill: "Drill (HSS, без вътр. охлаждане)",
+        langBtn: "English",
+        install: "Добави към началния екран",
+        labels: { v:"Скорост v (мм/мин)", r:"Радиус R (мм)", material:"Материал", D:"Диаметър D (мм)", L:"Дълбочина L (мм)", maxRPM:"Max RPM" },
+        actions: { calc:"Изчисли", clear:"Изчисти" },
+        anglePrompt: "Въведи v>0 и R>0.",
+        drillPrompt: "Въведи D>0 и L>0.",
+        hintDrill: "k\u2097L/D\u2098 намалява подаването при растящо L/D. RE намалява (по-често чистене) при по-дълбоки отвори.",
+        legendTitle: "Пояснения",
+        footer: "v6 • Напълно офлайн • „Add to Home Screen“ за икона и фулскрийн",
+        out: {
+          rpm: (n)=>`RPM: ${Math.round(n)} об/мин — Обороти`,
+          feed: (F)=>`Feed: ${F.toFixed(1)} мм/мин — Скорост на подаване`,
+          frev: (f)=>`f_rev: ${f.toFixed(3)} мм/обр — Подаване на оборот`,
+          kld: (k)=>`k_L/D: ${k.toFixed(2)} — Корекция дължина/диаметър`,
+          s0: (v)=>`S0: ${v.toFixed(2)} мм — Начален пек`,
+          ds: (v)=>`DS: ${v.toFixed(2)} мм — Намаление на пека`,
+          smin: (v)=>`Smin: ${v.toFixed(2)} мм — Минимален пек`,
+          re: (RE)=>`RE: ${RE} — Пълно излизане след всеки ${RE} пека`,
+          pecks: (n)=>`Pecks до дъното: ${n}`,
+          cleans: (n)=>`Пълни излизания: ${n}`
+        }
+      },
+      en: {
+        appTitle: "CNC Pro Calculator",
+        subtitle: "Offline PWA • Works without internet • Add to Home Screen",
+        tabAngle: "°/min",
+        tabDrill: "Drill (HSS, no internal coolant)",
+        langBtn: "Български",
+        install: "Add to Home Screen",
+        labels: { v:"Speed v (mm/min)", r:"Radius R (mm)", material:"Material", D:"Diameter D (mm)", L:"Depth L (mm)", maxRPM:"Max RPM" },
+        actions: { calc:"Calculate", clear:"Clear" },
+        anglePrompt: "Enter v>0 and R>0.",
+        drillPrompt: "Enter D>0 and L>0.",
+        hintDrill: "k\u2097L/D\u2098 reduces feed with growing L/D. RE decreases (more frequent clean-out) for deeper holes.",
+        legendTitle: "Legend",
+        footer: "v6 • Fully offline • “Add to Home Screen” for icon and fullscreen",
+        out: {
+          rpm: (n)=>`RPM: ${Math.round(n)} rpm — Rotational speed`,
+          feed: (F)=>`Feed: ${F.toFixed(1)} mm/min — Feed rate`,
+          frev: (f)=>`f_rev: ${f.toFixed(3)} mm/rev — Feed per revolution`,
+          kld: (k)=>`k_L/D: ${k.toFixed(2)} — Depth/diameter correction`,
+          s0: (v)=>`S0: ${v.toFixed(2)} mm — Initial peck`,
+          ds: (v)=>`DS: ${v.toFixed(2)} mm — Peck decrement`,
+          smin: (v)=>`Smin: ${v.toFixed(2)} mm — Minimum peck`,
+          re: (RE)=>`RE: ${RE} — Full retract after every ${RE} peck(s)`,
+          pecks: (n)=>`Pecks to depth: ${n}`,
+          cleans: (n)=>`Full retractions: ${n}`
+        }
+      }
+    };
+
+    // Save language
+    let lang = localStorage.getItem('cnc_lang') || 'bg';
+    function applyLang(){
+      const t = i18n[lang];
+      document.documentElement.lang = lang === 'bg' ? 'bg' : 'en';
+      document.getElementById('appTitle').textContent = t.appTitle;
+      document.getElementById('subtitle').textContent = t.subtitle;
+      document.getElementById('tabAngle').textContent = t.tabAngle;
+      document.getElementById('tabDrill').textContent = t.tabDrill;
+      document.getElementById('langBtn').textContent = t.langBtn;
+      document.getElementById('installBtn').textContent = t.install;
+      document.getElementById('labelV').textContent = t.labels.v;
+      document.getElementById('labelR').textContent = t.labels.r;
+      document.getElementById('labelMaterial').textContent = t.labels.material;
+      document.getElementById('labelD').textContent = t.labels.D;
+      document.getElementById('labelL').textContent = t.labels.L;
+      document.getElementById('labelMaxRPM').textContent = t.labels.maxRPM;
+      document.getElementById('calcAngle').textContent = t.actions.calc;
+      document.getElementById('clearAngle').textContent = t.actions.clear;
+      document.getElementById('calcDrill').textContent = t.actions.calc;
+      document.getElementById('clearDrill').textContent = t.actions.clear;
+      document.getElementById('hintDrill').textContent = t.hintDrill;
+      document.getElementById('legendTitle').textContent = t.legendTitle;
+      document.getElementById('footer').textContent = t.footer;
+      if (!document.getElementById('v_mm_min').value || !document.getElementById('r_mm').value)
+        document.getElementById('angleOut').textContent = t.anglePrompt;
+      if (!document.getElementById('D').value || !document.getElementById('L').value)
+        document.getElementById('drillOut').textContent = t.drillPrompt;
+    }
+    document.getElementById('langBtn').addEventListener('click', ()=>{
+      lang = (lang === 'bg') ? 'en' : 'bg';
+      localStorage.setItem('cnc_lang', lang);
+      applyLang();
+    });
+
+    // Tabs (fixed)
+    document.querySelectorAll('.tab').forEach(tt=>{
+      tt.addEventListener('click', ()=>{
+        document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+        tt.classList.add('active');
+        const tab = tt.dataset.tab;
+        document.getElementById('angle').style.display = (tab==='angle') ? 'block' : 'none';
+        document.getElementById('drill').style.display = (tab==='drill') ? 'block' : 'none';
+      });
+    });
+
+    // Angle calc
+    const angleOut = document.getElementById('angleOut');
+    document.getElementById('calcAngle').onclick = ()=>{
+      const v = parseFloat(document.getElementById('v_mm_min').value);
+      const R = parseFloat(document.getElementById('r_mm').value);
+      if (!(v>0) || !(R>0)){
+        angleOut.textContent = i18n[lang].anglePrompt;
+        return;
+      }
+      const omega = (v / R) * (180/Math.PI);
+      angleOut.innerHTML = `ω = ${(omega).toFixed(2)} °/${lang==='bg'?'мин':'min'}`;
+    };
+    document.getElementById('clearAngle').onclick = ()=>{
+      document.getElementById('v_mm_min').value='';
+      document.getElementById('r_mm').value='';
+      angleOut.textContent=i18n[lang].anglePrompt;
+    };
+
+    // Drill calc
+    const drillOut = document.getElementById('drillOut');
+    document.getElementById('calcDrill').onclick = ()=>{
+      const mat = parseInt(document.getElementById('material').value,10);
+      const D = parseFloat(document.getElementById('D').value);
+      const L = parseFloat(document.getElementById('L').value);
+      const maxRPM = parseFloat(document.getElementById('maxRPM').value || '6000') || 6000;
+
+      if (!(D>0) || !(L>0)){
+        drillOut.textContent = i18n[lang].drillPrompt;
+        return;
+      }
+      const LD = L / D;
+
+      const Vc = [0,80,25,18,15][mat];
+      const km = [0,1.20,1.00,0.80,0.70][mat];
+
+      let fBase=0.28;
+      if (D<=3) fBase=0.05;
+      else if (D<=6) fBase=0.08;
+      else if (D<=10) fBase=0.12;
+      else if (D<=15) fBase=0.18;
+      else if (D<=20) fBase=0.22;
+
+      let kLD=0.40;
+      if (LD<=5) kLD=1.00;
+      else if (LD<=8) kLD=0.85;
+      else if (LD<=12) kLD=0.70;
+      else if (LD<=16) kLD=0.55;
+
+      let n = (1000*Vc)/(Math.PI*D);
+      n = Math.min(n, maxRPM);
+
+      let fRev = fBase * km * kLD;
+      fRev = Math.max(0.02, Math.min(0.35, fRev));
+
+      const F = n * fRev;
+
+      const deep = L > 5*D;
+      let S0, DS, Smin, RE;
+      if (!deep){
+        S0 = 1.0*D; DS=0; Smin=S0; RE=3;
+      } else {
+        if (mat===1){ S0=Math.min(1.8*D,25); DS=Math.max(0.20*D,0.8); Smin=0.50*D; }
+        if (mat===2){ S0=Math.min(1.2*D,20); DS=Math.max(0.25*D,1.0); Smin=0.50*D; }
+        if (mat===3){ S0=Math.min(1.0*D,18); DS=Math.max(0.30*D,1.0); Smin=0.50*D; }
+        if (mat===4){ S0=Math.min(0.9*D,15); DS=Math.max(0.35*D,1.0); Smin=0.50*D; }
+        if (LD<=8) RE = ([0,3,2,2,1][mat]);
+        else if (LD<=12) RE = ([0,2,2,2,1][mat]);
+        else if (LD<=16) RE = ([0,2,1,1,1][mat]);
+        else RE = 1;
+      }
+
+      let acc = 0, s=S0, nPecks=0, sinceClean=0, nClean=0;
+      while (acc < L - 1e-9){
+        const step = Math.max(s, Smin);
+        acc += step;
+        nPecks += 1;
+        sinceClean += 1;
+        if (RE <= 1 || sinceClean >= RE){
+          nClean += 1;
+          sinceClean = 0;
+        }
+        if (DS > 0) s = Math.max(s - DS, Smin);
+      }
+
+      const t = i18n[lang].out;
+      const lines = [
+        t.rpm(n),
+        t.feed(F),
+        t.frev(fRev),
+        t.kld(kLD),
+        t.s0(S0),
+        t.ds(DS),
+        t.smin(Smin),
+        t.re(RE),
+        t.pecks(nPecks),
+        t.cleans(nClean)
+      ];
+      drillOut.textContent = lines.join('\n');
+    };
+
+    document.getElementById('clearDrill').onclick = ()=>{
+      document.getElementById('material').value='2';
+      document.getElementById('D').value='';
+      document.getElementById('L').value='';
+      document.getElementById('maxRPM').value='6000';
+      drillOut.textContent=i18n[lang].drillPrompt;
+    };
+
+    // PWA install prompt
+    let deferredPrompt = null;
+    const installBtn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', (e)=>{
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = 'inline-block';
+    });
+    installBtn.addEventListener('click', async ()=>{
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.style.display = 'none';
+      console.log('Install choice:', outcome);
+    });
+
+    // SW auto update
+    const updateBar = document.getElementById('updateBar');
+    if ('serviceWorker' in navigator){
+      navigator.serviceWorker.addEventListener('controllerchange', ()=>{ location.reload(); });
+      window.addEventListener('load', ()=>{
+        navigator.serviceWorker.register('./service-worker.js').then(reg=>{
+          if (reg.waiting){ updateBar.style.display='block'; updateBar.onclick=()=>reg.waiting.postMessage({type:'SKIP_WAITING'}) }
+          reg.addEventListener('updatefound', ()=>{
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', ()=>{
+              if (nw.state==='installed' && navigator.serviceWorker.controller){
+                updateBar.style.display='block';
+                updateBar.onclick=()=>reg.waiting && reg.waiting.postMessage({type:'SKIP_WAITING'});
+              }
+            });
+          });
+        }).catch(console.error);
+      });
+    }
+
+    applyLang();
+  </script>
+</body>
+</html>
